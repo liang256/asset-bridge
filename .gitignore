@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Blender auto-backups (scene.blend1, scene.blend2, ...) and crash/quit saves
+*.blend[0-9]
+*.blend[0-9][0-9]
+quit.blend
+*.crash.txt
+
+# Editors
+.vscode/
+.idea/
