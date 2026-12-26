@@ -5,12 +5,12 @@ share one CacheFile datablock, so switching versions repoints every modifier at
 once -- including ones whose prim no longer exists (they go broken on purpose
 instead of silently staying on an old version).
 
-Run in Blender's Text Editor (or install as add-on); panel: 3D View > N > GenFlow.
+Run in Blender's Text Editor (or install as add-on); panel: 3D View > N > Asset Bridge.
 """
 
 from __future__ import annotations
 
-bl_info = {"name": "GenFlow USD Versions", "blender": (4, 0, 0), "category": "Import-Export"}
+bl_info = {"name": "Asset Bridge USD Versions", "blender": (4, 0, 0), "category": "Import-Export"}
 
 import os
 from typing import Literal
@@ -19,7 +19,7 @@ import bpy
 from pxr import Usd, UsdGeom
 
 CACHE_NAME: str = "asset_cache"
-KEY_PROP: str = "genflow_asset"  # custom prop on our CacheFile = version folder's NAME
+KEY_PROP: str = "asset_bridge_asset"  # custom prop on our CacheFile = version folder's NAME
 USD_EXTS: tuple[str, ...] = (".usd", ".usda", ".usdc", ".usdz")
 
 EnumItem = tuple[str, str, str]  # (identifier, label, description)
@@ -114,50 +114,50 @@ _ITEMS: list[EnumItem] = []  # keep enum strings alive (Blender dynamic-enum req
 
 def _list_usd(self: bpy.types.Scene, ctx: bpy.types.Context) -> list[EnumItem]:
     global _ITEMS
-    d = bpy.path.abspath(ctx.scene.gf_root_dir)
+    d = bpy.path.abspath(ctx.scene.ab_root_dir)
     files = sorted(f for f in os.listdir(d) if f.lower().endswith(USD_EXTS)) if os.path.isdir(d) else []
     _ITEMS = [(f, f, "") for f in files] or [("", "(no usd files)", "")]
     return _ITEMS
 
 
-class GENFLOW_OT_load_version(bpy.types.Operator):
-    bl_idname = "genflow.load_version"
+class ASSET_BRIDGE_OT_load_version(bpy.types.Operator):
+    bl_idname = "asset_bridge.load_version"
     bl_label = "Load Version"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, ctx: bpy.types.Context) -> OperatorResult:
         s = ctx.scene
-        if not s.gf_usd_version:
+        if not s.ab_usd_version:
             self.report({'ERROR'}, "No USD file selected")
             return {'CANCELLED'}
-        path = os.path.join(bpy.path.abspath(s.gf_root_dir), s.gf_usd_version)
+        path = os.path.join(bpy.path.abspath(s.ab_root_dir), s.ab_usd_version)
         created = load(path)
-        self.report({'INFO'}, f"Loaded {s.gf_usd_version}; new prims: {created or 'none'}")
+        self.report({'INFO'}, f"Loaded {s.ab_usd_version}; new prims: {created or 'none'}")
         return {'FINISHED'}
 
 
-class GENFLOW_PT_panel(bpy.types.Panel):
+class ASSET_BRIDGE_PT_panel(bpy.types.Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "GenFlow"
+    bl_category = "Asset Bridge"
     bl_label = "USD Versions"
 
     def draw(self, ctx: bpy.types.Context) -> None:
         col = self.layout.column()
-        col.prop(ctx.scene, "gf_root_dir")
-        col.prop(ctx.scene, "gf_usd_version")
-        col.operator(GENFLOW_OT_load_version.bl_idname)
-        cache = find_cache(folder_key(bpy.path.abspath(ctx.scene.gf_root_dir)))
+        col.prop(ctx.scene, "ab_root_dir")
+        col.prop(ctx.scene, "ab_usd_version")
+        col.operator(ASSET_BRIDGE_OT_load_version.bl_idname)
+        cache = find_cache(folder_key(bpy.path.abspath(ctx.scene.ab_root_dir)))
         if cache:
             col.label(text=f"Current: {os.path.basename(cache.filepath)}")
 
 
-_CLASSES: tuple[type, ...] = (GENFLOW_OT_load_version, GENFLOW_PT_panel)
+_CLASSES: tuple[type, ...] = (ASSET_BRIDGE_OT_load_version, ASSET_BRIDGE_PT_panel)
 
 
 def register() -> None:
-    bpy.types.Scene.gf_root_dir = bpy.props.StringProperty(name="Root Dir", subtype='DIR_PATH')
-    bpy.types.Scene.gf_usd_version = bpy.props.EnumProperty(name="Version", items=_list_usd)
+    bpy.types.Scene.ab_root_dir = bpy.props.StringProperty(name="Root Dir", subtype='DIR_PATH')
+    bpy.types.Scene.ab_usd_version = bpy.props.EnumProperty(name="Version", items=_list_usd)
     for c in _CLASSES:
         bpy.utils.register_class(c)
 
@@ -165,8 +165,8 @@ def register() -> None:
 def unregister() -> None:
     for c in reversed(_CLASSES):
         bpy.utils.unregister_class(c)
-    del bpy.types.Scene.gf_usd_version
-    del bpy.types.Scene.gf_root_dir
+    del bpy.types.Scene.ab_usd_version
+    del bpy.types.Scene.ab_root_dir
 
 
 if __name__ == "__main__":
