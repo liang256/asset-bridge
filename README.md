@@ -46,3 +46,12 @@ Try it:
 The backend URL and cache folder are in the add-on's preferences.
 
 Tests: `.venv/bin/python -m pytest` (no Blender needed) and `tests/run_blender_check.sh` (runs Blender in a throwaway profile).
+
+## Architecture
+
+- `core/`: `Asset`, `Version`, `File`. No I/O, no `bpy`.
+- `backend/`: the `Backend` interface. `HttpBackend` is the REST client (stdlib only). Must not import `bpy`.
+- `services/`: browse, download, cache, and load-when-ready. `Browser` is the UI-facing API; any DCC can sit on it. Must not import `bpy`.
+- `blender/`: the only package that imports `bpy`. Panel, session timer, USD Mesh Sequence Cache loader.
+- `load_usd_version.py` stays a standalone local swapper. It does not use the extension.
+- USD and `mock_backend/` are the first implementations. Another format needs a loader in `blender/`; another API needs a `Backend`. `core/` and `services/` stay put.
