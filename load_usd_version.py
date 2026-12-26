@@ -3,7 +3,8 @@
 Every mesh prim path in the USD gets exactly one MSC modifier. All modifiers
 share one CacheFile datablock, so switching versions repoints every modifier at
 once -- including ones whose prim no longer exists (they go broken on purpose
-instead of silently staying on an old version).
+instead of silently staying on an old version). New prim objects parent to one
+Root Empty per asset, so moving that Empty keeps the layout across versions.
 
 Run in Blender's Text Editor (or install as add-on); panel: 3D View > N > Asset Bridge.
 """
@@ -19,7 +20,7 @@ import bpy
 from pxr import Usd, UsdGeom
 
 CACHE_NAME: str = "asset_cache"
-KEY_PROP: str = "asset_bridge_asset"  # custom prop on our CacheFile = version folder's NAME
+KEY_PROP: str = "asset_bridge_asset"  # custom prop on our CacheFile and Root Empty = version folder's NAME
 USD_EXTS: tuple[str, ...] = (".usd", ".usda", ".usdc", ".usdz")
 
 EnumItem = tuple[str, str, str]  # (identifier, label, description)
@@ -77,6 +78,25 @@ def find_cache(key: str) -> bpy.types.CacheFile | None:
     return max(ours, key=lambda c: c.users) if ours else None
 
 
+def find_root(key: str) -> bpy.types.Object | None:
+    # Identify by tag, never by name: a user Empty that happens to share the name is left alone.
+    for ob in bpy.data.objects:
+        if ob.type == 'EMPTY' and ob.get(KEY_PROP) == key:
+            return ob
+    return None
+
+
+def get_root(key: str) -> bpy.types.Object:
+    """One Empty per asset. Artists move it; new prims inherit that layout."""
+    root = find_root(key)
+    if root is not None:
+        return root
+    root = bpy.data.objects.new(f"{key}_root", None)
+    bpy.context.scene.collection.objects.link(root)
+    root[KEY_PROP] = key
+    return root
+
+
 def load(usd_file: str) -> list[str]:
     """Point all our MSC modifiers at usd_file; return newly created prim paths."""
     usd_file = os.path.abspath(bpy.path.abspath(usd_file))
@@ -93,6 +113,7 @@ def load(usd_file: str) -> list[str]:
     if stray:
         bpy.data.batch_remove(stray)
 
+    root = get_root(key)
     created: list[str] = []
     for prim_path in mesh_prim_paths(usd_file):
         if prim_path in mods:
@@ -100,6 +121,7 @@ def load(usd_file: str) -> list[str]:
         name = prim_path.strip("/").replace("/", "_")
         ob = bpy.data.objects.new(name, bpy.data.meshes.new(name))
         bpy.context.scene.collection.objects.link(ob)
+        ob.parent = root  # identity local: sits at the USD pose relative to the moved root
         m = ob.modifiers.new("MeshSequenceCache", 'MESH_SEQUENCE_CACHE')
         m.cache_file = cache
         m.object_path = prim_path

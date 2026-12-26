@@ -50,6 +50,21 @@ def main():
             for ob in bpy.data.objects for m in ob.modifiers if m.type == 'MESH_SEQUENCE_CACHE'
         }
 
+    def root_empty(asset_id):
+        found = [o for o in bpy.data.objects if o.type == 'EMPTY' and o.get(loader.ASSET_ID) == asset_id]
+        assert len(found) == 1, found
+        return found[0]
+
+    def prim_objects(asset_id):
+        return [
+            ob for ob in bpy.data.objects for m in ob.modifiers
+            if m.type == 'MESH_SEQUENCE_CACHE' and m.cache_file and m.cache_file.get(loader.ASSET_ID) == asset_id
+        ]
+
+    def world_loc(ob):
+        bpy.context.view_layer.update()
+        return tuple(ob.matrix_world.translation)
+
     tree, spin = "asset-xmas-tree", "asset-xmas-tree-spin"
     ops.search()
     wait(lambda: session.current().assets, "search")
@@ -60,14 +75,21 @@ def main():
     load("tree-a")
     v1 = points()
     assert set(v1) == {(tree, "trunk"), (tree, "cone")} and all(v1.values()), v1.keys()
+    root = root_empty(tree)
+    assert all(o.parent == root for o in prim_objects(tree))
+    root.location = (5.0, 0.0, 0.0)
     load("tree-b")
     v2 = points()
     assert set(v2) == set(v1)
     assert v2[tree, "trunk"] == v1[tree, "trunk"]
     assert len(v2[tree, "cone"]) > len(v1[tree, "cone"])
+    assert root_empty(tree) == root and tuple(root.location) == (5.0, 0.0, 0.0)
     load("tree-c")
     v3 = points()
     assert set(v3) == {*v2, (tree, "star")} and all(v3.values())
+    star = next(o for o in prim_objects(tree) if o.modifiers[0].object_path.endswith("/star"))
+    assert star.parent == root
+    assert all(abs(a - b) < 1e-5 for a, b in zip(world_loc(star), (5.0, 0.0, 0.0)))
     print("vertices:", *({k[1]: len(p) for k, p in v.items()} for v in (v1, v2, v3)))
 
     assert {m.object_path for o in bpy.data.objects for m in o.modifiers} == {
@@ -82,7 +104,8 @@ def main():
     select(spin)
     load("spin-a")
     assert current(tree) == "tree-a"
-    assert len(bpy.data.cache_files) == 2 and len(bpy.data.objects) - BASE_OBJECTS == 6
+    assert len(bpy.data.cache_files) == 2 and len(bpy.data.objects) - BASE_OBJECTS == 8
+    assert all(o.parent == root_empty(spin) for o in prim_objects(spin))
 
     # it is v3, turning: a full turn (125 frames) is back at the start
     def star_at(frame):
@@ -105,6 +128,9 @@ def main():
     select(tree)
     load("tree-b")
     assert points()[tree, "trunk"]
+    restored = next(o for o in prim_objects(tree) if o.modifiers[0].object_path.endswith("/trunk"))
+    assert restored.parent == root_empty(tree)
+    assert all(abs(a - b) < 1e-5 for a, b in zip(world_loc(restored), (5.0, 0.0, 0.0)))
     load("tree-a")
 
     # a broken file changes nothing

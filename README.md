@@ -19,6 +19,7 @@ v3.usd {/stone}          # /tree is gone → its modifier is left broken
 ## Design
 
 - **One shared CacheFile per asset.** Changing its path switches every modifier at once, so none is left on an old version.
+- **One Asset Root Empty per asset.** New prims parent to it, so artist layout transforms survive version switches, including newly added prims. `TRANSFORM_CACHE` constraints are avoided because they override world transforms.
 - **Gone prims stay, broken.** Their modifier still points at the new file, so you can see what was removed instead of keeping stale data.
 - **The scene is the state.** Modifiers are matched by their `object_path`, so nothing extra is stored.
 - **Cache found by tag, not name.** Our CacheFile has an `asset_bridge_asset` property, so a user's own `asset_cache` is never touched.
