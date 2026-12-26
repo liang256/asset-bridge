@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+id = "asset_bridge"
+version = "0.1.0"
+name = "Asset Bridge"
+tagline = "Browse, download and load asset versions"
+maintainer = "Liang Chen"
+type = "add-on"
+tags = ["Import-Export"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Browse and download assets from your backend"
+files = "Keep downloaded assets in a cache folder"
