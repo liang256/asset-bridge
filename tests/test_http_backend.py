@@ -2,11 +2,12 @@ import hashlib
 import socket
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 import uvicorn
 
-from asset_bridge.backend.base import BackendError, NotFoundError
+from asset_bridge.backend.base import BackendError, NotFoundError, VersionEntry
 from asset_bridge.backend.http import HttpBackend
 from asset_bridge.services.cache import FileCache
 from asset_bridge.services.coordinator import LoadCoordinator, LoadReady
@@ -32,14 +33,14 @@ def backend(url):
 
 def test_assets(backend):
     assets = backend.find_assets()
-    assert [a.name for a in assets] == ["Forest", "Forest Anim"]
-    assert backend.find_assets("forest anim") == [assets[1]]
-    assert backend.get_asset("asset-forest") == assets[0]
+    assert [a.name for a in assets] == ["Xmas Tree", "Xmas Tree Spin"]
+    assert backend.find_assets("xmas tree spin") == [assets[1]]
+    assert backend.get_asset("asset-xmas-tree") == assets[0]
 
 
 def test_versions_and_download(backend):
-    entries = backend.list_versions("asset-forest")
-    assert [e.version.id for e in entries] == ["forest-c", "forest-b", "forest-a"]
+    entries = backend.list_versions("asset-xmas-tree")
+    assert [e.version.id for e in entries] == ["tree-c", "tree-b", "tree-a"]
     file = entries[0].file
     content = b"".join(backend.download_file(file.id))
     assert (hashlib.sha256(content).hexdigest(), len(content)) == (file.id, file.size)
@@ -67,7 +68,7 @@ def test_unreachable_and_bad_answers(url):
 
 def test_cancel_a_real_slow_download(backend, tmp_path, monkeypatch):
     monkeypatch.setenv("MOCK_KBPS", "50")
-    file = backend.list_versions("asset-forest")[0].file
+    file = backend.list_versions("asset-xmas-tree")[0].file
     service = DownloadService(backend, FileCache(tmp_path))
     service.request(file)
     events, deadline = [], time.monotonic() + 5
@@ -84,8 +85,9 @@ def test_cancel_a_real_slow_download(backend, tmp_path, monkeypatch):
 
 
 def test_shared_file_downloads_once_and_loads_for_both_assets(backend, tmp_path):
-    # both mock assets start from the same USD file
-    entries = [backend.list_versions(a)[-1] for a in ("asset-forest", "asset-forest-anim")]
+    version, file = backend.list_versions("asset-xmas-tree")[-1]
+    other = replace(version, id="other-a", asset_id="other")
+    entries = [VersionEntry(version, file), VersionEntry(other, file)]
     coordinator = LoadCoordinator(DownloadService(backend, FileCache(tmp_path)))
     for e in entries:
         coordinator.request_load(e)
@@ -93,5 +95,5 @@ def test_shared_file_downloads_once_and_loads_for_both_assets(backend, tmp_path)
     while len(ready) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
         ready += [e for e in coordinator.poll() if isinstance(e, LoadReady)]
-    assert {r.version_id for r in ready} == {"forest-a", "anim-a"}
-    assert [p.name for p in tmp_path.iterdir()] == [entries[0].file.id + ".usda"]
+    assert {r.version_id for r in ready} == {"tree-a", "other-a"}
+    assert [p.name for p in tmp_path.iterdir()] == [file.id + ".usda"]

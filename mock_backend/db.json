@@ -1,14 +1,12 @@
 {
   "assets": [
-    {"id": "asset-forest", "name": "Forest", "type": "model", "branches": {"main": "forest-c"}},
-    {"id": "asset-forest-anim", "name": "Forest Anim", "type": "animation", "branches": {"main": "anim-b", "alt": "anim-c"}}
+    {"id": "asset-xmas-tree", "name": "Xmas Tree", "type": "model", "branches": {"main": "tree-c"}},
+    {"id": "asset-xmas-tree-spin", "name": "Xmas Tree Spin", "type": "animation", "branches": {"main": "spin-a"}}
   ],
   "versions": [
-    {"id": "forest-a", "asset_id": "asset-forest", "path": "asset_v0001.usda", "parent_ids": [], "created_at": "2026-12-01T09:00:00Z", "message": "First version"},
-    {"id": "forest-b", "asset_id": "asset-forest", "path": "asset_v0002.usda", "parent_ids": ["forest-a"], "created_at": "2026-12-02T09:00:00Z", "message": "Second version"},
-    {"id": "forest-c", "asset_id": "asset-forest", "path": "asset_v0003.usda", "parent_ids": ["forest-b"], "created_at": "2026-12-03T09:00:00Z", "message": "Third version"},
-    {"id": "anim-a", "asset_id": "asset-forest-anim", "path": "asset_v0001.usda", "parent_ids": [], "created_at": "2026-12-04T09:00:00Z", "message": "First version"},
-    {"id": "anim-b", "asset_id": "asset-forest-anim", "path": "asset_v0002.usda", "parent_ids": ["anim-a"], "created_at": "2026-12-05T09:00:00Z", "message": "Continue main"},
-    {"id": "anim-c", "asset_id": "asset-forest-anim", "path": "asset_v0003.usda", "parent_ids": ["anim-a"], "created_at": "2026-12-06T09:00:00Z", "message": "Try an alternative"}
+    {"id": "tree-a", "asset_id": "asset-xmas-tree", "path": "asset_v0001.usda", "parent_ids": [], "created_at": "2026-12-01T09:00:00Z", "message": "Trunk and plain cone"},
+    {"id": "tree-b", "asset_id": "asset-xmas-tree", "path": "asset_v0002.usda", "parent_ids": ["tree-a"], "created_at": "2026-12-02T09:00:00Z", "message": "Shape the cone into tiers"},
+    {"id": "tree-c", "asset_id": "asset-xmas-tree", "path": "asset_v0003.usda", "parent_ids": ["tree-b"], "created_at": "2026-12-03T09:00:00Z", "message": "Add a star"},
+    {"id": "spin-a", "asset_id": "asset-xmas-tree-spin", "path": "xmas_tree_spin/asset_v0001.usda", "parent_ids": [], "created_at": "2026-12-04T09:00:00Z", "message": "Spin the tree with the star"}
   ]
 }

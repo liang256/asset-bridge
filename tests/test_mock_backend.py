@@ -17,9 +17,9 @@ def get(url, **params):
 
 
 @pytest.mark.parametrize("query, ids", [
-    ("", ["asset-forest", "asset-forest-anim"]),
-    ("ANIM", ["asset-forest-anim"]),
-    ("asset-forest", ["asset-forest"]),  # an id matches exactly
+    ("", ["asset-xmas-tree", "asset-xmas-tree-spin"]),
+    ("SPIN", ["asset-xmas-tree-spin"]),
+    ("asset-xmas-tree", ["asset-xmas-tree"]),  # an id matches exactly
     ("nope", []),
 ])
 def test_find_assets(query, ids):
@@ -49,7 +49,7 @@ def test_versions_are_newest_first_and_history_is_consistent():
 
 
 def test_download_matches_id_and_size():
-    for v in get("/assets/asset-forest/versions"):
+    for v in get("/assets/asset-xmas-tree/versions"):
         response = client.get(f"/files/{v['file']['id']}/content")
         assert response.status_code == 200
         assert int(response.headers["content-length"]) == v["file"]["size"]

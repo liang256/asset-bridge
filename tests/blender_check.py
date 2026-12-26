@@ -41,72 +41,94 @@ def main():
         ops.load_version(version_id=version_id)
         wait(lambda: current(session.current().selected_id) == version_id, version_id)
 
-    def verts():
-        """(asset id, prim path) -> evaluated vertex count"""
+    def points():
+        """(asset id, prim name) -> evaluated vertex positions"""
         depsgraph = bpy.context.evaluated_depsgraph_get()
         return {
-            (m.cache_file[loader.ASSET_ID], m.object_path): len(ob.evaluated_get(depsgraph).data.vertices)
+            (m.cache_file[loader.ASSET_ID], m.object_path.rpartition("/")[2]):
+                [tuple(v.co) for v in ob.evaluated_get(depsgraph).data.vertices]
             for ob in bpy.data.objects for m in ob.modifiers if m.type == 'MESH_SEQUENCE_CACHE'
         }
 
+    tree, spin = "asset-xmas-tree", "asset-xmas-tree-spin"
     ops.search()
     wait(lambda: session.current().assets, "search")
-    assert [a.name for a in session.current().assets] == ["Forest", "Forest Anim"]
+    assert [a.name for a in session.current().assets] == ["Xmas Tree", "Xmas Tree Spin"]
 
-    # new prims get objects; switching reuses them and changes the geometry
-    select("asset-forest")
-    load("forest-a")
-    first = verts()
-    assert set(first) == {("asset-forest", "/mesh")} and first["asset-forest", "/mesh"] > 0, first
-    load("forest-c")
-    third = verts()
-    assert set(third) == {("asset-forest", "/mesh"), ("asset-forest", "/sphere")}, third
-    assert all(third.values()) and third["asset-forest", "/mesh"] != first["asset-forest", "/mesh"], third
-    print("vertices v1:", first, "v3:", third)
+    # v1 -> v2 keeps the prims but changes the cone; v3 adds the star
+    select(tree)
+    load("tree-a")
+    v1 = points()
+    assert set(v1) == {(tree, "trunk"), (tree, "cone")} and all(v1.values()), v1.keys()
+    load("tree-b")
+    v2 = points()
+    assert set(v2) == set(v1)
+    assert v2[tree, "trunk"] == v1[tree, "trunk"]
+    assert len(v2[tree, "cone"]) > len(v1[tree, "cone"])
+    load("tree-c")
+    v3 = points()
+    assert set(v3) == {*v2, (tree, "star")} and all(v3.values())
+    print("vertices:", *({k[1]: len(p) for k, p in v.items()} for v in (v1, v2, v3)))
+
+    assert {m.object_path for o in bpy.data.objects for m in o.modifiers} == {
+        "/xmas_tree/geo/trunk", "/xmas_tree/geo/cone", "/xmas_tree/geo/star"}
 
     # going back keeps the gone prim's object, and one CacheFile per asset
-    load("forest-a")
-    assert set(verts()) == set(third)
+    load("tree-a")
+    assert set(points()) == set(v3)
     assert len(bpy.data.cache_files) == 1
 
-    # a second asset is independent, even with the same prim names and file
-    select("asset-forest-anim")
-    load("anim-a")
-    assert current("asset-forest") == "forest-a"
-    assert len(bpy.data.cache_files) == 2 and len(bpy.data.objects) - BASE_OBJECTS == 3
-    load("anim-c")
-    assert current("asset-forest") == "forest-a"
-    assert bpy.data.cache_files["Forest"].filepath != bpy.data.cache_files["Forest Anim"].filepath
+    # a second asset is independent, even with the same prim names
+    select(spin)
+    load("spin-a")
+    assert current(tree) == "tree-a"
+    assert len(bpy.data.cache_files) == 2 and len(bpy.data.objects) - BASE_OBJECTS == 6
+
+    # it is v3, turning: a full turn (125 frames) is back at the start
+    def star_at(frame):
+        bpy.context.scene.frame_set(frame)
+        return points()[spin, "star"]
+
+    def same(a, b):
+        return len(a) == len(b) and all(abs(x - y) < 1e-3 for p, q in zip(a, b) for x, y in zip(p, q))
+
+    start = star_at(1)
+    assert same(start, v3[tree, "star"])
+    assert not same(start, star_at(21))
+    assert same(start, star_at(126)) and same(start, star_at(251))
+    bpy.context.scene.frame_set(1)
 
     # a deleted object comes back on the next load
-    victim = next(o for o in bpy.data.objects for m in o.modifiers
-                  if m.type == 'MESH_SEQUENCE_CACHE' and m.cache_file[loader.ASSET_ID] == "asset-forest-anim")
+    victim = next(o for o in bpy.data.objects for m in o.modifiers if m.type == 'MESH_SEQUENCE_CACHE'
+                  and m.cache_file[loader.ASSET_ID] == tree and m.object_path.endswith("/trunk"))
     bpy.data.objects.remove(victim)
-    load("anim-a")
-    assert ("asset-forest-anim", "/mesh") in verts()
+    select(tree)
+    load("tree-b")
+    assert points()[tree, "trunk"]
+    load("tree-a")
 
     # a broken file changes nothing
     bad = Path(tempfile.mkdtemp()) / "bad.usda"
     bad.write_text("not usd")
     before = {c.name: c.filepath for c in bpy.data.cache_files}
     try:
-        loader.load("asset-forest", "Forest", "nope", bad)
+        loader.load(tree, "Xmas Tree", "nope", bad)
         raise SystemExit("a broken file was accepted")
     except Exception:
         pass
     assert before == {c.name: c.filepath for c in bpy.data.cache_files}
-    assert current("asset-forest") == "forest-a"
+    assert current(tree) == "tree-a"
 
     # the .blend remembers its versions; opening a file drops pending loads
     blend = os.path.join(tempfile.mkdtemp(), "scene.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend)
-    select("asset-forest")
-    ops.load_version(version_id="forest-b")
+    select(tree)
+    ops.load_version(version_id="tree-b")
     bpy.ops.wm.open_mainfile(filepath=blend)
-    assert not session.current().will_load("forest-b")
-    wait(lambda: not session.current().progress, "download of forest-b")
-    assert (current("asset-forest"), current("asset-forest-anim")) == ("forest-a", "anim-a")
-    load("forest-c")
+    assert not session.current().will_load("tree-b")
+    wait(lambda: not session.current().progress, "download of tree-b")
+    assert (current(tree), current(spin)) == ("tree-a", "spin-a")
+    load("tree-c")
     assert len(bpy.data.cache_files) == 2
 
     # turning the add-on off and on again leaves nothing behind
