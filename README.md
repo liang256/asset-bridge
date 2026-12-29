@@ -10,6 +10,8 @@ v2.usd {/tree, /stone}   # /stone is new → create its modifier
 v3.usd {/stone}          # /tree is gone → its modifier is left broken
 ```
 
+![Asset Bridge Demo](docs/demo.gif)
+
 ## Usage
 
 1. Install `load_usd_version.py` (Preferences → Add-ons → Install from Disk), or run it in the Text Editor.
